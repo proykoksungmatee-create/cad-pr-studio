@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DSD News Studio - สรุปสถิติ & Dashboard</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #f8fafc; }
+  </style>
+</head>
+<body class="p-3 md:p-6 overflow-x-hidden text-slate-800">
+
+  <div class="max-w-7xl mx-auto">
+    
+    <!-- แถบหัว Dashboard สไตล์โมเดิร์น โทนม่วง-ทอง DSD -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 bg-gradient-to-r from-[#4c1d95] via-[#3b0764] to-[#2e1065] px-5 py-3.5 rounded-2xl text-white shadow-md border border-purple-800/40">
+      <div>
+        <h1 class="text-xl font-bold tracking-wide flex items-center gap-2">
+          <span>📰</span> ระบบสร้างภาพข่าวประชาสัมพันธ์ (DSD News Studio)
+        </h1>
+        <p class="text-purple-200 text-xs mt-0.5">ภาพรวมสถิติและข้อเสนอแนะผู้ใช้งาน กรมพัฒนาฝีมือแรงงาน</p>
+      </div>
+      <div class="mt-2 sm:mt-0 flex items-center gap-2">
+        <button onclick="loadData()" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg backdrop-blur-sm transition cursor-pointer flex items-center gap-1">
+          <span>🔄</span> รีเฟรช
+        </button>
+        <div class="text-xs bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>อัปเดตเรียลไทม์</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- โหลดดิ้งสปินเนอร์ -->
+    <div id="loading" class="text-center py-16">
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#4c1d95] mb-4"></div>
+      <p class="text-slate-500 text-sm font-medium">กำลังประมวลผลข้อมูลสถิติ...</p>
+    </div>
+
+    <!-- เนื้อหา Dashboard (จะแสดงหลังโหลดข้อมูลสำเร็จ) -->
+    <div id="content" class="hidden">
+      
+      <!-- แถบสลับแท็บ (Tabs) -->
+      <div class="flex border-b border-slate-200 mb-4 bg-white px-2 rounded-xl shadow-xs">
+        <button onclick="switchTab('overview')" id="tab-overview" class="py-2.5 px-4 text-sm font-semibold border-b-2 border-purple-600 text-purple-700 focus:outline-none flex items-center gap-1.5">
+          <span>📊</span> ภาพรวมและกราฟสถิติ
+        </button>
+        <button onclick="switchTab('feedback')" id="tab-feedback" class="py-2.5 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 focus:outline-none flex items-center gap-1.5">
+          <span>💬</span> ข้อเสนอแนะจากผู้ใช้ (<span id="tab-feedback-count">0</span>)
+        </button>
+      </div>
+
+      <!-- แท็บที่ 1: ภาพรวมและกราฟสถิติ -->
+      <div id="pane-overview" class="block">
+        
+        <!-- 6 การ์ดสถิติหลัก (KPI Cards) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
+          
+          <!-- 1. ผู้เข้าชมเว็บ (Sessions แท้จริง ไม่นับเบิ้ล) -->
+          <div class="bg-white p-3.5 rounded-xl border border-purple-100 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-slate-400 text-[10px] font-semibold">จำนวนผู้เข้าชมเว็บ</p>
+              <h3 class="text-lg font-bold text-[#4c1d95] mt-0.5" id="val-visits">0</h3>
+              <p class="text-[9px] text-green-600 mt-0.5 font-medium">▲ Sessions ไม่นับเบิ้ล</p>
+            </div>
+            <div class="shrink-0 p-2 bg-purple-50 rounded-full text-base">🌐</div>
+          </div>
+          
+          <!-- 2. สร้างภาพข่าวสำเร็จ (Export PNG) -->
+          <div class="bg-white p-3.5 rounded-xl border border-purple-100 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-slate-400 text-[10px] font-semibold">สร้างภาพข่าวสำเร็จ</p>
+              <h3 class="text-lg font-bold text-emerald-600 mt-0.5" id="val-export">0</h3>
+              <p class="text-[9px] text-green-600 mt-0.5 font-medium">▲ ดาวน์โหลด 4:5 PNG</p>
+            </div>
+            <div class="shrink-0 p-2 bg-emerald-50 rounded-full text-base">🖼️</div>
+          </div>
+          
+          <!-- 3. คัดลอกแคปชัน Facebook -->
+          <div class="bg-white p-3.5 rounded-xl border border-purple-100 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-slate-400 text-[10px] font-semibold">คัดลอกแคปชัน</p>
+              <h3 class="text-lg font-bold text-indigo-600 mt-0.5" id="val-captions">0</h3>
+              <p class="text-[9px] text-green-600 mt-0.5 font-medium">▲ พร้อมโพสต์ข่าว</p>
+            </div>
+            <div class="shrink-0 p-2 bg-indigo-50 rounded-full text-base">📋</div>
+          </div>
+          
+          <!-- 4. หน่วยงานที่ใช้งาน -->
+          <div class="bg-white p-3.5 rounded-xl border border-purple-100 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-slate-400 text-[10px] font-semibold">หน่วยงานที่ใช้งาน</p>
+              <h3 class="text-lg font-bold text-blue-600 mt-0.5" id="val-agencies">0</h3>
+              <p class="text-[9px] text-green-600 mt-0.5 font-medium">▲ สพร. / สนพ.</p>
+            </div>
+            <div class="shrink-0 p-2 bg-blue-50 rounded-full text-base">🏢</div>
+          </div>
+          
+          <!-- 5. รูปภาพกิจกรรมรวม -->
+          <div class="bg-white p-3.5 rounded-xl border border-purple-100 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-slate-400 text-[10px] font-semibold leading-tight">รูปภาพกิจกรรมที่จัด</p>
+              <h3 class="text-lg font-bold text-fuchsia-600 mt-0.5" id="val-photos">0</h3>
+              <p class="text-[9px] text-green-600 mt-0.5 font-medium leading-tight">▲ ภาพถ่ายที่ประมวลผล</p>
+            </div>
+            <div class="shrink-0 p-2 bg-fuchsia-50 rounded-full text-base">📸</div>
+          </div>
+          
+          <!-- 6. คะแนนความพึงพอใจ -->
+          <div class="bg-white p-3.5 rounded-xl border border-purple-100 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-slate-400 text-[10px] font-semibold">คะแนนความพึงพอใจ</p>
+              <h3 class="text-lg font-bold text-amber-500 mt-0.5" id="val-rating">0.0 / 5</h3>
+              <div class="flex items-center gap-0.5 mt-0.5 text-amber-400 text-[9px]" id="stars-display">★★★★★</div>
+            </div>
+            <div class="shrink-0 p-2 bg-amber-50 rounded-full text-base">⭐</div>
+          </div>
+        </div>
+
+        <!-- ส่วนกราฟ (Line Chart + Doughnut Chart) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+          
+          <!-- กราฟแนวโน้มการใช้งานระบบ -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs lg:col-span-2">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+              <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <span>📈</span> แนวโน้มการใช้งานระบบ (แสดง 15 ตำแหน่งล่าสุด)
+              </h2>
+              
+              <!-- ปุ่มสลับโหมด วัน / สัปดาห์ / เดือน และสไลด์หน้า -->
+              <div class="flex items-center gap-2">
+                <div class="inline-flex rounded-lg shadow-2xs">
+                  <button onclick="changeGroupMode('day')" id="btn-mode-day" class="px-2.5 py-1 text-[11px] font-semibold bg-purple-600 text-white rounded-l-lg border border-purple-600 focus:outline-none">วัน</button>
+                  <button onclick="changeGroupMode('week')" id="btn-mode-week" class="px-2.5 py-1 text-[11px] font-medium bg-white text-slate-700 border-t border-b border-slate-200 hover:bg-slate-50 focus:outline-none">สัปดาห์</button>
+                  <button onclick="changeGroupMode('month')" id="btn-mode-month" class="px-2.5 py-1 text-[11px] font-medium bg-white text-slate-700 rounded-r-lg border border-slate-200 hover:bg-slate-50 focus:outline-none">เดือน</button>
+                </div>
+                
+                <div class="flex items-center gap-1 bg-slate-50 p-0.5 rounded border border-slate-200">
+                  <button onclick="slidePrev()" id="btn-prev" class="px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-200 rounded disabled:opacity-30 disabled:hover:bg-transparent" title="ย้อนกลับ">
+                    ◀
+                  </button>
+                  <span id="page-indicator" class="text-[10px] font-semibold text-slate-500 px-1">...</span>
+                  <button onclick="slideNext()" id="btn-next" class="px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-200 rounded disabled:opacity-30 disabled:hover:bg-transparent" title="ถัดไป">
+                    ▶
+                  </button>
+                </div>
+              </div>
+            </div>
+            
+            <div class="relative h-[260px]">
+              <canvas id="dailyChart"></canvas>
+            </div>
+          </div>
+
+          <!-- กราฟสัดส่วนฟีเจอร์การใช้งาน -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
+            <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+              <span>🍩</span> สัดส่วนฟีเจอร์การใช้งาน
+            </h2>
+            <div class="relative h-[230px] flex justify-center items-center">
+              <canvas id="featureChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- ตารางอันดับหน่วยงาน และรายการล่าสุด -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          
+          <!-- ตารางอันดับหน่วยงานที่สร้างภาพข่าวมากที่สุด -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
+            <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+              <span>🏆</span> อันดับหน่วยงานที่สร้างภาพข่าวมากที่สุด
+            </h2>
+            <div class="overflow-x-auto max-h-[360px]">
+              <table class="w-full text-left text-xs">
+                <thead class="text-slate-600 uppercase bg-slate-50 sticky top-0 border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2.5">อันดับ</th>
+                    <th class="px-3 py-2.5">ชื่อหน่วยงาน</th>
+                    <th class="px-3 py-2.5 text-right">จำนวนภาพ (ภาพ)</th>
+                  </tr>
+                </thead>
+                <tbody id="agencyTable" class="divide-y divide-slate-100">
+                  <tr><td colspan="3" class="text-center py-6 text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ตารางรายการใช้งานล่าสุด -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
+            <h2 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-1.5">
+              <span>🕒</span> รายการใช้งานทั่วไปล่าสุด (15 รายการ)
+            </h2>
+            <div class="overflow-x-auto max-h-[360px]">
+              <table class="w-full text-left text-xs">
+                <thead class="text-slate-600 uppercase bg-slate-50 sticky top-0 border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2.5">เวลา</th>
+                    <th class="px-3 py-2.5">เหตุการณ์</th>
+                    <th class="px-3 py-2.5">หน่วยงาน</th>
+                    <th class="px-3 py-2.5">รูป</th>
+                    <th class="px-3 py-2.5">อุปกรณ์</th>
+                  </tr>
+                </thead>
+                <tbody id="recentTable" class="divide-y divide-slate-100">
+                  <tr><td colspan="5" class="text-center py-6 text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- แท็บที่ 2: ข้อเสนอแนะจากผู้ใช้ (Feedback & Reviews) -->
+      <div id="pane-feedback" class="hidden">
+        <div class="bg-white p-5 rounded-2xl border border-purple-100 shadow-xs">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                <span>💬</span> ข้อเสนอแนะและรีวิวการใช้งานจากบุคลากร
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">ความคิดเห็นเพื่อนำไปปรับปรุงและพัฒนาระบบ DSD News Studio</p>
+            </div>
+            <div class="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full font-semibold">
+              คะแนนเฉลี่ย <span id="feedback-avg-badge">0.0</span> / 5.0 ★
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-[#4c1d95] uppercase bg-purple-50 rounded-lg">
+                <tr>
+                  <th class="px-4 py-3 rounded-l-lg" style="width: 140px;">วันที่-เวลา</th>
+                  <th class="px-4 py-3" style="width: 200px;">หน่วยงาน</th>
+                  <th class="px-4 py-3" style="width: 130px;">คะแนน</th>
+                  <th class="px-4 py-3">ความคิดเห็น / ข้อเสนอแนะเพิ่มเติม</th>
+                  <th class="px-4 py-3 rounded-r-lg" style="width: 90px;">อุปกรณ์</th>
+                </tr>
+              </thead>
+              <tbody id="feedback-rows" class="divide-y divide-slate-100">
+                <tr><td colspan="5" class="text-center py-8 text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    Chart.register(ChartDataLabels);
+
+    let rawData = null;
+    let sortedAllDays = [];
+    let currentGroupedData = [];
+    let currentGroupMode = 'day';
+    let currentIndex = 0;
+    let lineChartInstance = null;
+    let doughnutChartInstance = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadData();
+    });
+
+    function loadData() {
+      document.getElementById("loading").classList.remove("hidden");
+      document.getElementById("content").classList.add("hidden");
+      
+      google.script.run
+        .withSuccessHandler(initDashboardData)
+        .withFailureHandler(err => {
+          document.getElementById("loading").innerHTML = `
+            <div class="text-red-500 font-bold mb-2">❌ เกิดข้อผิดพลาดในการโหลดข้อมูล</div>
+            <p class="text-xs text-slate-500">${err}</p>
+            <button onclick="loadData()" class="mt-4 px-4 py-2 bg-purple-600 text-white rounded-lg text-xs">ลองใหม่อีกครั้ง</button>
+          `;
+        })
+        .getDashboardData();
+    }
+
+    function initDashboardData(data) {
+      rawData = data;
+
+      // อัปเดตตัวเลขในการ์ดทั้ง 6 ใบ
+      document.getElementById("val-visits").textContent = (data.totalVisits || 0).toLocaleString();
+      document.getElementById("val-export").textContent = (data.totalExports || 0).toLocaleString();
+      document.getElementById("val-captions").textContent = (data.totalCaptions || 0).toLocaleString();
+      document.getElementById("val-agencies").textContent = (data.activeAgenciesCount || 0).toLocaleString();
+      document.getElementById("val-photos").textContent = (data.totalPhotos || 0).toLocaleString();
+      document.getElementById("val-rating").textContent = (data.averageRating || "0.0") + " / 5";
+      document.getElementById("tab-feedback-count").textContent = (data.totalFeedbacks || 0).toLocaleString();
+      document.getElementById("feedback-avg-badge").textContent = data.averageRating || "0.0";
+
+      // แสดงดาวสีทอง
+      let stars = "";
+      const roundedRating = Math.round(parseFloat(data.averageRating) || 0);
+      for (let i = 1; i <= 5; i++) {
+        stars += i <= roundedRating ? "★" : "☆";
+      }
+      document.getElementById("stars-display").textContent = stars;
+
+      // จัดการข้อมูลกราฟแนวโน้ม (Daily Map)
+      sortedAllDays = (data.sortedDays || []).map(item => ({
+        date: item.date,
+        visits: item.visits || 0,
+        exports: item.exports || 0,
+        captions: item.captions || 0
+      }));
+
+      // ตารางอันดับหน่วยงาน
+      const aTbody = document.getElementById("agencyTable");
+      if (!data.agencies || data.agencies.length === 0) {
+        aTbody.innerHTML = '<tr><td colspan="3" class="text-center py-6 text-slate-400">ยังไม่มีข้อมูลการสร้างภาพ</td></tr>';
+      } else {
+        aTbody.innerHTML = data.agencies.map((a, i) => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3 py-2 font-bold ${i < 3 ? 'text-amber-500' : 'text-slate-500'}">#${i + 1}</td>
+            <td class="px-3 py-2 font-medium text-slate-800">${escapeHtml(a.name)}</td>
+            <td class="px-3 py-2 text-right font-bold text-[#4c1d95]">${a.count.toLocaleString()}</td>
+          </tr>
+        `).join('');
+      }
+
+      // ตารางรายการล่าสุด
+      const rTbody = document.getElementById("recentTable");
+      if (!data.recent || data.recent.length === 0) {
+        rTbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-slate-400">ยังไม่มีรายการล่าสุด</td></tr>';
+      } else {
+        rTbody.innerHTML = data.recent.map(r => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3 py-2 text-slate-500 text-[11px] whitespace-nowrap">${r.time}</td>
+            <td class="px-3 py-2"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${getTagClass(r.event)}">${getEventLabel(r.event)}</span></td>
+            <td class="px-3 py-2 font-medium text-slate-700">${escapeHtml(r.agency)}</td>
+            <td class="px-3 py-2 text-slate-600">${r.photos || 0}</td>
+            <td class="px-3 py-2 text-slate-500 text-[11px]">${r.device}</td>
+          </tr>
+        `).join('');
+      }
+
+      // ตารางข้อเสนอแนะ (Feedback Table)
+      const fbTbody = document.getElementById("feedback-rows");
+      if (!data.feedbacks || data.feedbacks.length === 0) {
+        fbTbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-slate-400">ยังไม่มีข้อเสนอแนะในขณะนี้</td></tr>';
+      } else {
+        fbTbody.innerHTML = data.feedbacks.map(f => {
+          let s = "";
+          for (let i = 1; i <= 5; i++) {
+            s += i <= f.rating ? "★" : "☆";
+          }
+          return `
+            <tr class="hover:bg-purple-50/30 transition">
+              <td class="px-4 py-3 text-slate-500 whitespace-nowrap text-[11px]">${f.date}</td>
+              <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(f.agency)}</td>
+              <td class="px-4 py-3 text-amber-500 font-bold whitespace-nowrap">${s} (${f.rating})</td>
+              <td class="px-4 py-3 text-slate-700 bg-slate-50/50 rounded my-1 border-l-2 border-purple-500">${escapeHtml(f.comment)}</td>
+              <td class="px-4 py-3 text-slate-500 text-[11px]">${f.device}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // วาด Doughnut Chart
+      renderDoughnutChart(data.totalExports, data.totalCaptions, data.totalVisits, data.totalFeedbacks);
+
+      // วาด Line Chart
+      updateGroupedData('day');
+
+      // แสดงเนื้อหา
+      document.getElementById("loading").classList.add("hidden");
+      document.getElementById("content").classList.remove("hidden");
+    }
+
+    function switchTab(tabId) {
+      const paneOverview = document.getElementById("pane-overview");
+      const paneFeedback = document.getElementById("pane-feedback");
+      const tabOverview = document.getElementById("tab-overview");
+      const tabFeedback = document.getElementById("tab-feedback");
+
+      const activeTabClass = "py-2.5 px-4 text-sm font-semibold border-b-2 border-purple-600 text-purple-700 focus:outline-none flex items-center gap-1.5";
+      const inactiveTabClass = "py-2.5 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 focus:outline-none flex items-center gap-1.5";
+
+      if (tabId === 'overview') {
+        paneOverview.classList.remove("hidden");
+        paneFeedback.classList.add("hidden");
+        tabOverview.className = activeTabClass;
+        tabFeedback.className = inactiveTabClass;
+      } else {
+        paneOverview.classList.add("hidden");
+        paneFeedback.classList.remove("hidden");
+        tabOverview.className = inactiveTabClass;
+        tabFeedback.className = activeTabClass;
+      }
+    }
+
+    function renderDoughnutChart(exports, captions, visits, feedbacks) {
+      const ctx = document.getElementById('featureChart').getContext('2d');
+      if (doughnutChartInstance) {
+        doughnutChartInstance.destroy();
+      }
+
+      doughnutChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['สร้างภาพ PNG', 'คัดลอกแคปชัน', 'เข้าชมเว็บ (Sessions)', 'รีวิว/ข้อเสนอแนะ'],
+          datasets: [{
+            data: [exports || 0, captions || 0, visits || 0, feedbacks || 0],
+            backgroundColor: ['#10b981', '#6366f1', '#4c1d95', '#f59e0b'],
+            borderWidth: 1.5,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 10, family: 'Prompt' } }
+            },
+            datalabels: {
+              formatter: (value, ctx) => {
+                let sum = 0;
+                let dataArr = ctx.chart.data.datasets[0].data;
+                dataArr.forEach(data => { sum += data; });
+                if (sum === 0 || value === 0) return "";
+                return ((value * 100) / sum).toFixed(1) + "%";
+              },
+              color: '#fff',
+              font: { weight: 'bold', size: 10, family: 'Prompt' }
+            }
+          }
+        }
+      });
+    }
+
+    function getADDate(dateStr) {
+      const cleanStr = String(dateStr || '').replace(/\//g, "-");
+      const parts = cleanStr.split("-");
+      if (parts.length === 3) {
+        const yearVal = parseInt(parts[0]);
+        const year = yearVal > 2400 ? yearVal - 543 : yearVal;
+        return new Date(year, parseInt(parts[1]) - 1, parseInt(parts[2]));
+      }
+      return new Date();
+    }
+
+    function getWeekKey(dateStr) {
+      const date = getADDate(dateStr);
+      const day = date.getDay();
+      const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+      const monday = new Date(date.setDate(diff));
+      const mm = String(monday.getMonth() + 1).padStart(2, '0');
+      const dd = String(monday.getDate()).padStart(2, '0');
+      return `สัปดาห์ ${monday.getFullYear()}-${mm}-${dd}`;
+    }
+
+    function updateGroupedData(mode) {
+      if (mode === 'day') {
+        currentGroupedData = sortedAllDays.map(item => ({
+          label: item.date,
+          visits: item.visits,
+          exports: item.exports,
+          captions: item.captions
+        }));
+      } else if (mode === 'week') {
+        const weeklyMap = {};
+        sortedAllDays.forEach(item => {
+          const weekKey = getWeekKey(item.date);
+          if (!weeklyMap[weekKey]) {
+            weeklyMap[weekKey] = { visits: 0, exports: 0, captions: 0 };
+          }
+          weeklyMap[weekKey].visits += item.visits;
+          weeklyMap[weekKey].exports += item.exports;
+          weeklyMap[weekKey].captions += item.captions;
+        });
+        currentGroupedData = Object.keys(weeklyMap).sort().map(key => ({
+          label: key,
+          visits: weeklyMap[key].visits,
+          exports: weeklyMap[key].exports,
+          captions: weeklyMap[key].captions
+        }));
+      } else if (mode === 'month') {
+        const monthlyMap = {};
+        sortedAllDays.forEach(item => {
+          const parts = String(item.date).split("-");
+          if (parts.length >= 2) {
+            const sortKey = parts[0] + "-" + parts[1];
+            if (!monthlyMap[sortKey]) {
+              monthlyMap[sortKey] = { visits: 0, exports: 0, captions: 0 };
+            }
+            monthlyMap[sortKey].visits += item.visits;
+            monthlyMap[sortKey].exports += item.exports;
+            monthlyMap[sortKey].captions += item.captions;
+          }
+        });
+        currentGroupedData = Object.keys(monthlyMap).sort().map(sortKey => {
+          const parts = sortKey.split("-");
+          const monthNames = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+          const mIdx = parseInt(parts[1]) - 1;
+          const label = `${monthNames[mIdx] || parts[1]} ${parts[0]}`;
+          return {
+            label: label,
+            visits: monthlyMap[sortKey].visits,
+            exports: monthlyMap[sortKey].exports,
+            captions: monthlyMap[sortKey].captions
+          };
+        });
+      }
+
+      currentIndex = Math.max(0, currentGroupedData.length - 15);
+      renderLineChart();
+    }
+
+    function renderLineChart() {
+      const slicedData = currentGroupedData.slice(currentIndex, currentIndex + 15);
+      const labels = slicedData.map(item => item.label);
+      const visits = slicedData.map(item => item.visits);
+      const exports = slicedData.map(item => item.exports);
+      const captions = slicedData.map(item => item.captions);
+
+      document.getElementById("btn-prev").disabled = (currentIndex === 0);
+      document.getElementById("btn-next").disabled = (currentIndex >= currentGroupedData.length - 15);
+
+      const startNum = currentGroupedData.length === 0 ? 0 : currentIndex + 1;
+      const endNum = Math.min(currentGroupedData.length, currentIndex + 15);
+      document.getElementById("page-indicator").textContent = `${startNum}-${endNum} / ${currentGroupedData.length}`;
+
+      if (lineChartInstance) {
+        lineChartInstance.data.labels = labels;
+        lineChartInstance.data.datasets[0].data = visits;
+        lineChartInstance.data.datasets[1].data = exports;
+        lineChartInstance.data.datasets[2].data = captions;
+        lineChartInstance.update();
+      } else {
+        const ctx = document.getElementById('dailyChart').getContext('2d');
+        lineChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'ผู้เข้าชมเว็บ (Sessions)',
+                data: visits,
+                borderColor: '#4c1d95',
+                backgroundColor: 'rgba(76, 29, 149, 0.05)',
+                borderWidth: 2,
+                tension: 0.35,
+                fill: true
+              },
+              {
+                label: 'สร้างภาพ PNG (ครั้ง)',
+                data: exports,
+                borderColor: '#10b981',
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                tension: 0.35
+              },
+              {
+                label: 'คัดลอกแคปชัน (ครั้ง)',
+                data: captions,
+                borderColor: '#f59e0b',
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                tension: 0.35
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'top',
+                labels: { boxWidth: 12, font: { size: 11, family: 'Prompt' } }
+              },
+              datalabels: { display: false }
+            },
+            scales: {
+              x: { ticks: { maxRotation: 45, minRotation: 45, font: { size: 10, family: 'Prompt' } } },
+              y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10, family: 'Prompt' } } }
+            }
+          }
+        });
+      }
+    }
+
+    function slidePrev() {
+      currentIndex = Math.max(0, currentIndex - 15);
+      renderLineChart();
+    }
+
+    function slideNext() {
+      currentIndex = Math.min(currentGroupedData.length - 15, currentIndex + 15);
+      if (currentIndex < 0) currentIndex = 0;
+      renderLineChart();
+    }
+
+    function changeGroupMode(mode) {
+      const btnDay = document.getElementById("btn-mode-day");
+      const btnWeek = document.getElementById("btn-mode-week");
+      const btnMonth = document.getElementById("btn-mode-month");
+
+      const activeClass = "px-2.5 py-1 text-[11px] font-semibold bg-purple-600 text-white border border-purple-600 focus:outline-none";
+      const inactiveClass = "px-2.5 py-1 text-[11px] font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 focus:outline-none";
+
+      btnDay.className = mode === 'day' ? activeClass + " rounded-l-lg" : inactiveClass + " rounded-l-lg";
+      btnWeek.className = mode === 'week' ? activeClass + " border-t border-b" : inactiveClass + " border-t border-b";
+      btnMonth.className = mode === 'month' ? activeClass + " rounded-r-lg" : inactiveClass + " rounded-r-lg";
+
+      currentGroupMode = mode;
+      updateGroupedData(mode);
+    }
+
+    function getTagClass(ev) {
+      if (ev === 'export_png') return 'bg-emerald-100 text-emerald-800';
+      if (ev === 'copy_caption') return 'bg-amber-100 text-amber-800';
+      if (ev === 'feedback') return 'bg-purple-100 text-purple-800';
+      return 'bg-blue-100 text-blue-800';
+    }
+
+    function getEventLabel(ev) {
+      if (ev === 'export_png') return 'สร้างภาพ PNG';
+      if (ev === 'copy_caption') return 'คัดลอกแคปชัน';
+      if (ev === 'page_view') return 'เข้าชมเว็บ';
+      if (ev === 'feedback') return 'รีวิว/แนะนำ';
+      return ev;
+    }
+
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
